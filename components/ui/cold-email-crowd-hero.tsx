@@ -5,6 +5,7 @@
    returns. Open Peeps crowd with canvas beams. */
 import { useEffect, useRef } from "react";
 import { animate, stagger } from "motion";
+import { ApprovalSection, PISHKAR_SECTIONS_CSS, RoleSection } from "./pishkar-sections";
 
 const PEEP_COUNT = 36;
 const PEEPS = Array.from({ length: PEEP_COUNT }, (_, index) => `/iranian-characters/character-${String(index + 1).padStart(2, "0")}.webp`);
@@ -28,8 +29,9 @@ const CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap');
 .rch{--base:#f4f7fb;--c1:#c4d8f5;--c2:#bfe2f0;--c3:#dce7fb;--c4:#fbeccb;--ac:37,99,235;--route2:#1e4fbf;--tint:#e4edfc;--rline:#cdddf8;--route:rgb(var(--ac));--panel:#fff;--ink:#0f1b2d;--ink2:#26364d;--muted:#5a6a80}
 .rch,.rch *{box-sizing:border-box}
-.rch{position:relative;width:100%;height:100vh;min-height:900px;overflow:hidden;background:var(--base);color:var(--ink);font-family:"Vazirmatn",Tahoma,Arial,sans-serif;-webkit-font-smoothing:antialiased;direction:rtl}
+.rch{position:relative;width:100%;overflow:hidden;background:var(--base);color:var(--ink);font-family:"Vazirmatn",Tahoma,Arial,sans-serif;-webkit-font-smoothing:antialiased;direction:rtl}
 .rch a{color:inherit;text-decoration:none}
+.rch .stage{position:relative;height:100vh;min-height:900px;overflow:hidden}
 .rch .bg{position:absolute;inset:0;overflow:hidden;background:var(--base)}
 .rch .bg i{position:absolute;border-radius:50%;filter:blur(80px);opacity:.18;will-change:transform}
 .rch .b1{left:-14%;top:48%;width:58%;height:84%;background:var(--c1);animation:rch-d1 24s ease-in-out infinite alternate}
@@ -97,8 +99,8 @@ const CSS = `
 .rch .tg.caution{color:#7a5a12;background:#fbf3db}
 .rch .tg.route{color:rgb(30,79,191);background:rgb(219,231,252)}
 .rch .tg.plain{color:rgb(75,74,71);background:rgb(239,239,237)}
-@media(max-width:800px){.rch{height:100svh;min-height:760px}.rch .nav .in{padding:0 20px}.rch .links{display:none}.rch .hero{top:104px;padding:0 20px}.rch h1{font-size:clamp(52px,9vw,72px);letter-spacing:0}.rch .lead{max-width:640px;font-size:16px}.rch .beacon{top:454px}.rch .compose{top:528px}.rch .crowd{top:570px;height:320px}.rch .ctas{flex-wrap:wrap}}
-@media(max-width:480px){.rch{min-height:720px}.rch .nav{height:64px}.rch .nav .in{padding:0 16px}.rch .brand{font-size:18px}.rch .acts{gap:2px}.rch .acts .btn{height:36px;padding:0 10px;font-size:13px}.rch .acts .ghost{display:none}.rch .hero{top:106px;padding:0 16px}.rch .kick{font-size:10px}.rch h1{font-size:clamp(44px,12vw,58px);letter-spacing:0}.rch .lead{margin-top:16px;font-size:14px;line-height:1.5}.rch .ctas{margin-top:20px;gap:8px}.rch .ctas .btn{height:42px;padding:0 13px;font-size:13px}.rch .beacon{top:520px;width:52px;height:52px;margin-left:-26px}.rch .btile{border-radius:16px}.rch .compose{top:584px}.rch .crowd{top:620px;height:300px}.rch .tip .tbox{max-width:calc(100vw - 24px);font-size:11px}}
+@media(max-width:800px){.rch .stage{height:100svh;min-height:760px}.rch .nav .in{padding:0 20px}.rch .links{display:none}.rch .hero{top:104px;padding:0 20px}.rch h1{font-size:clamp(52px,9vw,72px);letter-spacing:0}.rch .lead{max-width:640px;font-size:16px}.rch .beacon{top:454px}.rch .compose{top:528px}.rch .crowd{top:570px;height:320px}.rch .ctas{flex-wrap:wrap}}
+@media(max-width:480px){.rch .stage{min-height:720px}.rch .nav{height:64px}.rch .nav .in{padding:0 16px}.rch .brand{font-size:18px}.rch .acts{gap:2px}.rch .acts .btn{height:36px;padding:0 10px;font-size:13px}.rch .acts .ghost{display:none}.rch .hero{top:106px;padding:0 16px}.rch .kick{font-size:10px}.rch h1{font-size:clamp(44px,12vw,58px);letter-spacing:0}.rch .lead{margin-top:16px;font-size:14px;line-height:1.5}.rch .ctas{margin-top:20px;gap:8px}.rch .ctas .btn{height:42px;padding:0 13px;font-size:13px}.rch .beacon{top:520px;width:52px;height:52px;margin-left:-26px}.rch .btile{border-radius:16px}.rch .compose{top:584px}.rch .crowd{top:620px;height:300px}.rch .tip .tbox{max-width:calc(100vw - 24px);font-size:11px}}
 @media (prefers-reduced-motion:reduce){.rch *{animation:none!important;transition:none!important}}
 `;
 
@@ -329,8 +331,9 @@ export function PishkarHero({ brand = "پیشکار", data = DEFAULT_DATA, class
   }, [data]);
 
   return (
-    <div ref={ref} className={`rch ${className}`}>
-      <style>{CSS}</style>
+    <div className={`rch ${className}`}>
+      <style>{CSS + PISHKAR_SECTIONS_CSS}</style>
+      <div ref={ref} className="stage">
       <div className="bg" aria-hidden="true">
         <i className="b1" /><i className="b2" /><i className="b3" /><i className="b4" />
         <div className="dome" />
@@ -338,19 +341,22 @@ export function PishkarHero({ brand = "پیشکار", data = DEFAULT_DATA, class
       </div>
       <header className="nav"><div className="in">
         <a className="brand" href="#"><span className="mark" aria-hidden="true">پ</span>{brand}</a>
-        <nav className="links" aria-label="ناوبری اصلی"><a href="#">کارمندان</a><a href="#">نحوه کار</a><a href="#">تأیید و امنیت</a><a href="#">قیمت‌گذاری</a></nav>
+        <nav className="links" aria-label="ناوبری اصلی"><a href="#roles">کارمندان</a><a href="#">نحوه کار</a><a href="#approval">تأیید و امنیت</a><a href="#">قیمت‌گذاری</a></nav>
         <div className="acts"><a className="btn ghost" href="#">ورود</a><a className="btn pri" href="#">استخدام کارمند</a></div>
       </div></header>
       <main className="hero">
         <span className="kick"><i />کارمند هوشمند برای ربات بله</span>
         <h1><span className="ph p1"><span className="w">کارمندان</span> <span className="w">هوشمند</span></span> <span className="w">که</span> <span className="ph p2"><em><span className="w">در</span> <span className="w">بله</span> <span className="w">کار</span> <span className="w">می‌کنند.</span></em></span></h1>
         <p className="lead"><bdi>{brand}</bdi> کارمندان هوشمندی هستند که در ربات بله (و به‌زودی روبیکا) برای کسب‌وکار آنلاین کار می‌کنند. منشی پیام، حسابدار پیامکی، پیگیر سفارش یا گزارشگر شبانه را استخدام کنید، با یک فوروارد به کار وصلشان کنید و کارهای حساس را با یک دکمه تأیید کنید.</p>
-        <div className="ctas"><a className="btn pri" href="#">استخدام اولین کارمند</a><a className="btn" href="#">ببینید چطور کار می‌کند</a></div>
+        <div className="ctas"><a className="btn pri" href="#roles">استخدام اولین کارمند</a><a className="btn" href="#">ببینید چطور کار می‌کند</a></div>
       </main>
       <div className="crowd" aria-hidden="true" />
       <canvas className="fx" aria-hidden="true" />
       <div className="beacon" aria-hidden="true"><div className="btile"><span className="mk">پ</span></div></div>
       <div className="compose" aria-hidden="true"><div className="cen"><div className="cbox"><span className="lab" /><span className="txt" /><i className="caret" /></div></div></div>
+      </div>
+      <RoleSection />
+      <ApprovalSection />
     </div>
   );
 }
