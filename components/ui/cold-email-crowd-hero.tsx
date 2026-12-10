@@ -90,6 +90,10 @@ const CSS = `
 .rch .ok{position:absolute;left:64%;top:8%;width:24px;height:24px;border-radius:50%;background:var(--route);box-shadow:0 0 0 2.5px #fff,0 6px 12px -4px rgba(var(--ac),.6);display:grid;place-items:center;transform:scale(0);transition:transform .45s cubic-bezier(.3,1.7,.5,1)}
 .rch .ok svg{width:13px;height:13px}
 .rch .pw.done .ok{transform:scale(1)}
+.rch .alarm{position:absolute;left:56%;top:0;width:22px;height:22px;border-radius:50%;background:#fbf3db;color:#7a5a12;border:1.5px solid #7a5a12;font:700 14px/19px "Vazirmatn",Tahoma,Arial,sans-serif;font-style:normal;text-align:center;opacity:0;transform:scale(0);transition:transform .3s cubic-bezier(.3,1.7,.5,1),opacity .2s}
+.rch .pw.flee .alarm{opacity:1;transform:scale(1)}
+.rch .pw.flee .hp{animation:rch-shake .16s linear infinite}
+@keyframes rch-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-1.5px)}75%{transform:translateX(1.5px)}}
 .rch .tip{position:absolute;z-index:4;left:0;top:0;pointer-events:none;will-change:transform}
 .rch .tip .cen{top:auto;bottom:0}
 .rch .tbox{position:relative;display:flex;align-items:center;gap:8px;height:36px;padding:0 13px 0 7px;border-radius:12px;background:var(--panel);border:1px solid rgba(55,53,47,.08);box-shadow:0 18px 40px -16px rgba(30,40,35,.42),0 2px 6px -2px rgba(30,40,35,.12);font-size:13px;font-weight:600;white-space:nowrap;transform:scale(0);transform-origin:50% 100%}
@@ -154,7 +158,7 @@ export function ColdEmailCrowdHero({ brand = "Reachable", data = DEFAULT_DATA, c
     }
     for (let i = 0; i < 42; i++) {
       const el = document.createElement("div");
-      el.innerHTML = '<div class="pe"><div class="hp"><img alt="" draggable="false" decoding="async"><i class="ok"><svg viewBox="0 0 24 24"><path fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></svg></i></div></div>';
+      el.innerHTML = '<div class="pe"><div class="hp"><img alt="" draggable="false" decoding="async"><i class="ok"><svg viewBox="0 0 24 24"><path fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><i class="alarm">!</i></div></div>';
       crowd.appendChild(el);
       const p = { el, pe: el.firstChild as HTMLElement, hp: el.firstChild!.firstChild as HTMLElement, img: el.querySelector("img")! };
       place(p, true); P.push(p);
@@ -237,13 +241,25 @@ export function ColdEmailCrowdHero({ brand = "Reachable", data = DEFAULT_DATA, c
     }
 
     let mx = 0, tmx = 0;
-    const onMove = (e: PointerEvent) => { tmx = (e.clientX - root.getBoundingClientRect().left) / W - 0.5; };
+    /* a walker under the cursor panics and runs away from it; place() brings it back later */
+    const panic = (p: any, dir: number) => {
+      p.state = "flee"; p.dir = dir; p.f *= 2.2; p.el.classList.add("flee");
+      p.img.style.filter = "none"; p.img.style.transform = `scaleX(${dir})`;
+    };
+    const onMove = (e: PointerEvent) => {
+      tmx = (e.clientX - root.getBoundingClientRect().left) / W - 0.5;
+      for (const p of P) {
+        if (p.state !== "walk") continue;
+        const r = p.pe.getBoundingClientRect();
+        if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) panic(p, e.clientX < r.left + r.width / 2 ? 1 : -1);
+      }
+    };
     addEventListener("pointermove", onMove);
     function tick(now: number, dt: number, draw: boolean) {
       mx += (tmx - mx) * Math.min(1, dt * 4);
       for (const p of P) {
-        const tv = p.state === "walk" ? 1 : p.state === "locked" ? 0.45 : 0; p.v += (tv - p.v) * Math.min(1, dt * 5);
-        p.x += p.dir * p.speed * p.v * dt; if ((p.x > 111 || p.x < -11) && p.state === "walk") place(p, false);
+        const tv = p.state === "walk" ? 1 : p.state === "flee" ? 3 : p.state === "locked" ? 0.45 : 0; p.v += (tv - p.v) * Math.min(1, dt * 5);
+        p.x += p.dir * p.speed * p.v * dt; if ((p.x > 111 || p.x < -11) && (p.state === "walk" || p.state === "flee")) place(p, false);
         const s = Math.sin(now * Math.PI * p.f + p.ph); p.bob = -Math.abs(s) * (1.5 + 2.5 * p.depth) * p.gait.lift * p.v; p.px = (p.x / 100) * W - mx * p.depth * W * 0.02;
         if (draw) p.pe.style.transform = `translate3d(${(p.px - p.w / 2).toFixed(1)}px,${(-p.h / 2 + p.bob).toFixed(1)}px,0) rotate(${(s * p.gait.sway * p.v).toFixed(2)}deg)`;
       }
