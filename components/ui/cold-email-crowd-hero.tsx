@@ -10,7 +10,14 @@ import { animate, stagger } from "motion";
 const ASSET = (id: string) => `https://wbarljqnwyapytycfglm.supabase.co/storage/v1/object/public/canvas_assets/c5b084d7-d978-4942-8775-19c92226e9c1/${id}.svg`;
 const LOGO = ASSET("7be04170-e14f-416c-860b-0a96c13fb164");
 const MARK = ASSET("409b2de1-6b00-4a67-bb3c-1c822ec6ce82");
-const PEEPS = Array.from({ length: 20 }, (_, index) => `/iranian-characters/character-${String(index + 1).padStart(2, "0")}.webp`);
+const PEEP_COUNT = 36;
+const PEEPS = Array.from({ length: PEEP_COUNT }, (_, index) => `/iranian-characters/character-${String(index + 1).padStart(2, "0")}.webp`);
+const GAITS = [
+  { lift: 0.55, sway: 0.3, pace: 1.35 },
+  { lift: 1, sway: 0.7, pace: 1 },
+  { lift: 1.5, sway: 1.3, pace: 0.8 },
+  { lift: 0.8, sway: 1.5, pace: 1.1 },
+];
 
 export type Reach = { tag: string; tc: "caution" | "route" | "plain"; signal: string; lab: string; line: string; rtag: string; rc: "caution" | "route" | "plain"; reply: string };
 
@@ -129,12 +136,21 @@ export function ColdEmailCrowdHero({ brand = "Reachable", data = DEFAULT_DATA, c
     const crowd = $(".crowd"), P: any[] = [];
     crowd.innerHTML = "";
     const fade = (p: any) => `blur(${Math.max(0, (74 - p.t) * 0.045).toFixed(2)}px) contrast(${(0.36 + 0.3 * p.depth).toFixed(2)}) brightness(${(1 / (0.68 + 0.15 * p.depth)).toFixed(2)})`;
+    const usage = new Array(PEEP_COUNT).fill(0);
+    function pickPeep(p: any) {
+      if (p.peep >= 0) usage[p.peep]--;
+      const least = Math.min(...usage);
+      const pool = usage.flatMap((n, i) => (n === least ? [i] : []));
+      p.peep = pool[(rnd() * pool.length) | 0];
+      usage[p.peep]++;
+      return PEEPS[p.peep];
+    }
     function place(p: any, anywhere: boolean) {
       p.t = 31 + rnd() * 54; p.depth = (p.t - 31) / 54; p.w = 146 + (p.t - 31.8) * 2.62; p.h = p.w * 1.35;
       p.dir = rnd() < 0.5 ? 1 : -1; p.speed = 108 / (12 + rnd() * 26); p.x = anywhere ? -4 + rnd() * 108 : p.dir > 0 ? -10 : 110;
-      p.v = 1; p.state = "walk"; p.reached = false; p.ph = rnd() * 6.283; p.f = 1.5 + p.speed * 0.22; p.bob = 0; p.px = (p.x / 100) * W;
+      p.v = 1; p.state = "walk"; p.reached = false; p.gait = GAITS[(rnd() * GAITS.length) | 0]; p.ph = rnd() * 6.283; p.f = (1.5 + p.speed * 0.22) * p.gait.pace; p.bob = 0; p.px = (p.x / 100) * W;
       p.el.className = "pw"; p.el.style.cssText = `top:${p.t.toFixed(2)}%;width:${p.w.toFixed(1)}px;height:${p.h.toFixed(1)}px;z-index:${p.t | 0}`;
-      p.img.src = PEEPS[(rnd() * PEEPS.length) | 0]; p.img.style.filter = fade(p); p.img.style.transform = `scaleX(${p.dir})`;
+      p.img.src = pickPeep(p); p.img.style.filter = fade(p); p.img.style.transform = `scaleX(${p.dir})`;
     }
     for (let i = 0; i < 42; i++) {
       const el = document.createElement("div");
@@ -228,8 +244,8 @@ export function ColdEmailCrowdHero({ brand = "Reachable", data = DEFAULT_DATA, c
       for (const p of P) {
         const tv = p.state === "walk" ? 1 : p.state === "locked" ? 0.45 : 0; p.v += (tv - p.v) * Math.min(1, dt * 5);
         p.x += p.dir * p.speed * p.v * dt; if ((p.x > 111 || p.x < -11) && p.state === "walk") place(p, false);
-        const s = Math.sin(now * Math.PI * p.f + p.ph); p.bob = -Math.abs(s) * (1.5 + 2.5 * p.depth) * p.v; p.px = (p.x / 100) * W - mx * p.depth * W * 0.02;
-        if (draw) p.pe.style.transform = `translate3d(${(p.px - p.w / 2).toFixed(1)}px,${(-p.h / 2 + p.bob).toFixed(1)}px,0) rotate(${(s * 0.7 * p.v).toFixed(2)}deg)`;
+        const s = Math.sin(now * Math.PI * p.f + p.ph); p.bob = -Math.abs(s) * (1.5 + 2.5 * p.depth) * p.gait.lift * p.v; p.px = (p.x / 100) * W - mx * p.depth * W * 0.02;
+        if (draw) p.pe.style.transform = `translate3d(${(p.px - p.w / 2).toFixed(1)}px,${(-p.h / 2 + p.bob).toFixed(1)}px,0) rotate(${(s * p.gait.sway * p.v).toFixed(2)}deg)`;
       }
       if (now >= nextAt) start(now);
       if (draw) g.clearRect(0, 0, W, H);
