@@ -3,8 +3,8 @@ import type { Metadata, Viewport } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Reachable — فروش بر پایهٔ سیگنال',
-  description: 'سیگنال‌های خرید را پیدا کنید، ایمیل‌های مرتبط بنویسید و پیام‌های سرد را به گفت‌وگوهای واقعی تبدیل کنید.',
+  title: 'پیشکار — کارمندان هوشمند برای ربات بله',
+  description: 'پیشکار کارمندان هوشمندی است که در ربات بله برای کسب‌وکار آنلاین کار می‌کنند. منشی پیام، حسابدار پیامکی و پیگیر سفارش را استخدام کنید و کارهای حساس را با یک تأیید انجام دهید.',
   generator: 'v0.app',
   icons: {
     icon: [
@@ -27,7 +27,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: 'light',
-  themeColor: '#f5f9f4',
+  themeColor: '#f4f7fb',
 }
 
 export default function RootLayout({

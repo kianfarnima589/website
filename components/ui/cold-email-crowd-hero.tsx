@@ -1,32 +1,37 @@
 "use client";
 
-/* Signal-led outbound hero: a crowd walks past, a buying signal pops over one
-   person, an AI first line is typed, an email flies along an arc, and the reply
-   comes back. Port of the Reachable hero (Open Peeps crowd + canvas beams). */
+/* Pishkar hero: a crowd walks past, a customer signal pops over one person, the
+   hired staff member drafts a message, it flies along an arc, and the reply
+   returns. Open Peeps crowd with canvas beams. */
 import { useEffect, useRef } from "react";
 import { animate, stagger } from "motion";
+import { ApprovalSection, PISHKAR_SECTIONS_CSS, RoleSection } from "./pishkar-sections";
 
-/* Brand marks stay remote; the generated crowd characters are served locally. */
-const ASSET = (id: string) => `https://wbarljqnwyapytycfglm.supabase.co/storage/v1/object/public/canvas_assets/c5b084d7-d978-4942-8775-19c92226e9c1/${id}.svg`;
-const LOGO = ASSET("7be04170-e14f-416c-860b-0a96c13fb164");
-const MARK = ASSET("409b2de1-6b00-4a67-bb3c-1c822ec6ce82");
-const PEEPS = Array.from({ length: 20 }, (_, index) => `/iranian-characters/character-${String(index + 1).padStart(2, "0")}.webp`);
+const PEEP_COUNT = 36;
+const PEEPS = Array.from({ length: PEEP_COUNT }, (_, index) => `/iranian-characters/character-${String(index + 1).padStart(2, "0")}.webp`);
+const GAITS = [
+  { lift: 0.55, sway: 0.3, pace: 1.35 },
+  { lift: 1, sway: 0.7, pace: 1 },
+  { lift: 1.5, sway: 1.3, pace: 0.8 },
+  { lift: 0.8, sway: 1.5, pace: 1.1 },
+];
 
 export type Reach = { tag: string; tc: "caution" | "route" | "plain"; signal: string; lab: string; line: string; rtag: string; rc: "caution" | "route" | "plain"; reply: string };
 
 const DEFAULT_DATA: Reach[] = [
-  { tag: "استخدام", tc: "caution", signal: "شرکت Linear در این فصل به‌دنبال جذب ۴ مدیر فروش است", lab: "هوش مصنوعی · جملهٔ آغازین", line: "دیدم این فصل به‌دنبال جذب چهار مدیر فروش هستید؛", rtag: "علاقه‌مندم", rc: "route", reply: "زمان‌بندی مناسبه؛ پنج‌شنبه ساعت ۲ جلسه داشته باشیم؟" },
-  { tag: "بازدید از سایت", tc: "route", signal: "یکی از اعضای تیم Ramp سه‌بار صفحهٔ قیمت‌گذاری را دیده است", lab: "هوش مصنوعی · جملهٔ آغازین", line: "متوجه شدم تیم‌تان در حال بررسی پلن‌هاست؛", rtag: "پرسش", rc: "plain", reply: "هزینهٔ سه کاربر چقدر می‌شود؟" },
-  { tag: "جذب سرمایه", tc: "caution", signal: "شرکت Attio دور سرمایه‌گذاری سری B به ارزش ۵۲ میلیون دلار را جذب کرد", lab: "هوش مصنوعی · چرا اکنون؟", line: "بعد از جذب سرمایهٔ سری B و شروع تشکیل تیم فروش،", rtag: "معرفی", rc: "caution", reply: "لطفاً با مدیر رشد ما در ارتباط باشید." },
-  { tag: "استخدام", tc: "caution", signal: "شرکت Figma به‌دنبال جذب ۲۴ مدیر فروش است", lab: "گام اول · ایمیل", line: "استخدام نیروهای جدید فروش در Figma،", rtag: "علاقه‌مندم", rc: "route", reply: "سه‌شنبهٔ آینده برای معرفی محصول وقت دارید؟" },
+  { tag: "منشی پیام", tc: "route", signal: "مشتری در بله پرسید ارسال به شیراز چند روز طول می‌کشد؟", lab: "منشی پیام · پاسخ خودکار", line: "سفارش شما امروز ارسال می‌شود و تا دو روز کاری به شیراز می‌رسد؛", rtag: "مشتری", rc: "plain", reply: "عالی، کد رهگیری را هم برایم بفرستید." },
+  { tag: "پیگیر سفارش", tc: "caution", signal: "۱۸ سفارش بیش از دو روز در انتظار ارسال مانده‌اند", lab: "پیگیر سفارش · منتظر تأیید شما", line: "سفارش شما هنوز در انبار است؛ امروز برایتان ارسال می‌کنم،", rtag: "تأیید شد", rc: "route", reply: "ارسال گروهی تأیید شد؛ ۱۸ پیام در صف قرار گرفت." },
+  { tag: "حسابدار پیامکی", tc: "route", signal: "پرداخت فاکتور ۲٫۴ میلیون تومانی در بله ثبت شد", lab: "حسابدار پیامکی · ثبت فاکتور", line: "پرداخت شما ثبت شد و فاکتور رسمی برایتان ارسال شد؛", rtag: "مشتری", rc: "plain", reply: "ممنون، دریافت شد." },
+  { tag: "گزارشگر شبانه", tc: "plain", signal: "گزارش امروز آماده است: ۳۱ سفارش و ۱۲ گفت‌وگوی تازه", lab: "گزارشگر شبانه · خلاصهٔ روز", line: "امروز ۳۱ سفارش ثبت شد و فروش به ۱۸ میلیون تومان رسید؛", rtag: "مدیر", rc: "route", reply: "عالی؛ فردا همین ساعت گزارش را بفرست." },
 ];
 
 const CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap');
-.rch{--base:#f5f9f4;--c1:#b5d98c;--c2:#8cc5a6;--c3:#c6e4f1;--c4:#eef5e2;--ac:46,125,91;--route2:#256b4c;--tint:#e6f1eb;--rline:#cfe4d8;--route:rgb(var(--ac));--panel:#fff;--ink:#37352f;--ink2:#504e49;--muted:#6b6a65}
+.rch{--base:#f4f7fb;--c1:#c4d8f5;--c2:#bfe2f0;--c3:#dce7fb;--c4:#fbeccb;--ac:37,99,235;--route2:#1e4fbf;--tint:#e4edfc;--rline:#cdddf8;--route:rgb(var(--ac));--panel:#fff;--ink:#0f1b2d;--ink2:#26364d;--muted:#5a6a80}
 .rch,.rch *{box-sizing:border-box}
-.rch{position:relative;width:100%;height:100vh;min-height:900px;overflow:hidden;background:var(--base);color:var(--ink);font-family:"Vazirmatn",Tahoma,Arial,sans-serif;-webkit-font-smoothing:antialiased;direction:rtl}
+.rch{position:relative;width:100%;overflow:hidden;background:var(--base);color:var(--ink);font-family:"Vazirmatn",Tahoma,Arial,sans-serif;-webkit-font-smoothing:antialiased;direction:rtl}
 .rch a{color:inherit;text-decoration:none}
+.rch .stage{position:relative;height:100vh;min-height:900px;overflow:hidden}
 .rch .bg{position:absolute;inset:0;overflow:hidden;background:var(--base)}
 .rch .bg i{position:absolute;border-radius:50%;filter:blur(80px);opacity:.18;will-change:transform}
 .rch .b1{left:-14%;top:48%;width:58%;height:84%;background:var(--c1);animation:rch-d1 24s ease-in-out infinite alternate}
@@ -42,7 +47,7 @@ const CSS = `
 .rch .nav{position:absolute;z-index:10;top:0;left:0;right:0;height:72px}
 .rch .nav .in{max-width:1240px;height:100%;margin:0 auto;padding:0 24px;display:flex;align-items:center;justify-content:space-between}
 .rch .brand{display:inline-flex;align-items:center;gap:8px;font-size:21px;font-weight:700;letter-spacing:-.02em}
-.rch .brand img{width:25px;height:28px;display:block}
+.rch .mark{width:28px;height:28px;border-radius:8px;background:var(--route);color:#fff;display:grid;place-items:center;font-size:17px;font-weight:700;line-height:1;box-shadow:inset 0 1px 0 rgba(255,255,255,.28)}
 .rch .links{display:flex;gap:34px;font-size:14.5px;color:var(--ink2)}
 .rch .links a{opacity:.8;transition:opacity .2s}
 .rch .links a:hover{opacity:1}
@@ -68,7 +73,7 @@ const CSS = `
 .rch .ctas .btn{height:48px;padding:0 22px;border-radius:12px;font-size:15.5px;font-weight:600}
 .rch .beacon{position:absolute;z-index:5;left:50%;top:414px;width:60px;height:60px;margin-left:-30px}
 .rch .btile{width:100%;height:100%;border-radius:18px;background:var(--route);display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 0 0 6px rgba(255,255,255,.6),0 0 0 7px rgba(var(--ac),.16),0 18px 34px -12px rgba(var(--ac),.75)}
-.rch .btile img{width:27px;height:31px;display:block}
+.rch .btile .mk{font-size:30px;font-weight:700;line-height:1;color:#fff}
 .rch .compose{position:absolute;z-index:5;left:50%;top:488px;pointer-events:none}
 .rch .cen{position:absolute;left:0;top:0;transform:translateX(-50%);width:max-content}
 .rch .cbox{display:flex;align-items:center;gap:8px;height:30px;padding:0 13px 0 5px;border-radius:999px;background:rgba(255,255,255,.92);border:1px solid rgba(55,53,47,.08);box-shadow:0 14px 30px -14px rgba(30,40,35,.4);font-size:13px;white-space:nowrap;transform:scale(0);transform-origin:50% 0}
@@ -83,6 +88,8 @@ const CSS = `
 .rch .ok{position:absolute;left:64%;top:8%;width:24px;height:24px;border-radius:50%;background:var(--route);box-shadow:0 0 0 2.5px #fff,0 6px 12px -4px rgba(var(--ac),.6);display:grid;place-items:center;transform:scale(0);transition:transform .45s cubic-bezier(.3,1.7,.5,1)}
 .rch .ok svg{width:13px;height:13px}
 .rch .pw.done .ok{transform:scale(1)}
+.rch .alarm{position:absolute;left:56%;top:0;width:22px;height:22px;border-radius:50%;background:#fbf3db;color:#7a5a12;border:1.5px solid #7a5a12;font:700 14px/19px "Vazirmatn",Tahoma,Arial,sans-serif;font-style:normal;text-align:center;opacity:0;transform:scale(0);transition:transform .3s cubic-bezier(.3,1.7,.5,1),opacity .2s}
+.rch .pw.flee .alarm{opacity:1;transform:scale(1)}
 .rch .tip{position:absolute;z-index:4;left:0;top:0;pointer-events:none;will-change:transform}
 .rch .tip .cen{top:auto;bottom:0}
 .rch .tbox{position:relative;display:flex;align-items:center;gap:8px;height:36px;padding:0 13px 0 7px;border-radius:12px;background:var(--panel);border:1px solid rgba(55,53,47,.08);box-shadow:0 18px 40px -16px rgba(30,40,35,.42),0 2px 6px -2px rgba(30,40,35,.12);font-size:13px;font-weight:600;white-space:nowrap;transform:scale(0);transform-origin:50% 100%}
@@ -90,20 +97,20 @@ const CSS = `
 .rch .tbox.reply{font-weight:500}
 .rch .tg{display:inline-flex;align-items:center;height:22px;padding:0 7px;border-radius:6px;font-size:12px;font-weight:500}
 .rch .tg.caution{color:#7a5a12;background:#fbf3db}
-.rch .tg.route{color:rgb(28,107,58);background:rgb(219,237,219)}
+.rch .tg.route{color:rgb(30,79,191);background:rgb(219,231,252)}
 .rch .tg.plain{color:rgb(75,74,71);background:rgb(239,239,237)}
-@media(max-width:800px){.rch{height:100svh;min-height:760px}.rch .nav .in{padding:0 20px}.rch .links{display:none}.rch .hero{top:104px;padding:0 20px}.rch h1{font-size:clamp(52px,9vw,72px);letter-spacing:0}.rch .lead{max-width:640px;font-size:16px}.rch .beacon{top:454px}.rch .compose{top:528px}.rch .crowd{top:570px;height:320px}.rch .ctas{flex-wrap:wrap}}
-@media(max-width:480px){.rch{min-height:720px}.rch .nav{height:64px}.rch .nav .in{padding:0 16px}.rch .brand{font-size:18px}.rch .acts{gap:2px}.rch .acts .btn{height:36px;padding:0 10px;font-size:13px}.rch .acts .ghost{display:none}.rch .hero{top:106px;padding:0 16px}.rch .kick{font-size:10px}.rch h1{font-size:clamp(44px,12vw,58px);letter-spacing:0}.rch .lead{margin-top:16px;font-size:14px;line-height:1.5}.rch .ctas{margin-top:20px;gap:8px}.rch .ctas .btn{height:42px;padding:0 13px;font-size:13px}.rch .beacon{top:520px;width:52px;height:52px;margin-left:-26px}.rch .btile{border-radius:16px}.rch .compose{top:584px}.rch .crowd{top:620px;height:300px}.rch .tip .tbox{max-width:calc(100vw - 24px);font-size:11px}}
+@media(max-width:800px){.rch .stage{height:100svh;min-height:760px}.rch .nav .in{padding:0 20px}.rch .links{display:none}.rch .hero{top:104px;padding:0 20px}.rch h1{font-size:clamp(52px,9vw,72px);letter-spacing:0}.rch .lead{max-width:640px;font-size:16px}.rch .beacon{top:454px}.rch .compose{top:528px}.rch .crowd{top:570px;height:320px}.rch .ctas{flex-wrap:wrap}}
+@media(max-width:480px){.rch .stage{min-height:720px}.rch .nav{height:64px}.rch .nav .in{padding:0 16px}.rch .brand{font-size:18px}.rch .acts{gap:2px}.rch .acts .btn{height:36px;padding:0 10px;font-size:13px}.rch .acts .ghost{display:none}.rch .hero{top:106px;padding:0 16px}.rch .kick{font-size:10px}.rch h1{font-size:clamp(44px,12vw,58px);letter-spacing:0}.rch .lead{margin-top:16px;font-size:14px;line-height:1.5}.rch .ctas{margin-top:20px;gap:8px}.rch .ctas .btn{height:42px;padding:0 13px;font-size:13px}.rch .beacon{top:520px;width:52px;height:52px;margin-left:-26px}.rch .btile{border-radius:16px}.rch .compose{top:584px}.rch .crowd{top:620px;height:300px}.rch .tip .tbox{max-width:calc(100vw - 24px);font-size:11px}}
 @media (prefers-reduced-motion:reduce){.rch *{animation:none!important;transition:none!important}}
 `;
 
-export interface ColdEmailCrowdHeroProps {
+export interface PishkarHeroProps {
   brand?: string;
   data?: Reach[];
   className?: string;
 }
 
-export function ColdEmailCrowdHero({ brand = "Reachable", data = DEFAULT_DATA, className = "" }: ColdEmailCrowdHeroProps) {
+export function PishkarHero({ brand = "پیشکار", data = DEFAULT_DATA, className = "" }: PishkarHeroProps) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -129,16 +136,25 @@ export function ColdEmailCrowdHero({ brand = "Reachable", data = DEFAULT_DATA, c
     const crowd = $(".crowd"), P: any[] = [];
     crowd.innerHTML = "";
     const fade = (p: any) => `blur(${Math.max(0, (74 - p.t) * 0.045).toFixed(2)}px) contrast(${(0.36 + 0.3 * p.depth).toFixed(2)}) brightness(${(1 / (0.68 + 0.15 * p.depth)).toFixed(2)})`;
+    const usage = new Array(PEEP_COUNT).fill(0);
+    function pickPeep(p: any) {
+      if (p.peep >= 0) usage[p.peep]--;
+      const least = Math.min(...usage);
+      const pool = usage.flatMap((n, i) => (n === least ? [i] : []));
+      p.peep = pool[(rnd() * pool.length) | 0];
+      usage[p.peep]++;
+      return PEEPS[p.peep];
+    }
     function place(p: any, anywhere: boolean) {
       p.t = 31 + rnd() * 54; p.depth = (p.t - 31) / 54; p.w = 146 + (p.t - 31.8) * 2.62; p.h = p.w * 1.35;
       p.dir = rnd() < 0.5 ? 1 : -1; p.speed = 108 / (12 + rnd() * 26); p.x = anywhere ? -4 + rnd() * 108 : p.dir > 0 ? -10 : 110;
-      p.v = 1; p.state = "walk"; p.reached = false; p.ph = rnd() * 6.283; p.f = 1.5 + p.speed * 0.22; p.bob = 0; p.px = (p.x / 100) * W;
+      p.v = 1; p.state = "walk"; p.reached = false; p.gait = GAITS[(rnd() * GAITS.length) | 0]; p.ph = rnd() * 6.283; p.phase = 0; p.baseF = (1.5 + p.speed * 0.22) * p.gait.pace; p.bob = 0; p.run = 0; p.jolt = 0; p.fleeT = 0; p.fleeFor = 0; p.startle = 0; p.px = (p.x / 100) * W;
       p.el.className = "pw"; p.el.style.cssText = `top:${p.t.toFixed(2)}%;width:${p.w.toFixed(1)}px;height:${p.h.toFixed(1)}px;z-index:${p.t | 0}`;
-      p.img.src = PEEPS[(rnd() * PEEPS.length) | 0]; p.img.style.filter = fade(p); p.img.style.transform = `scaleX(${p.dir})`;
+      p.img.src = pickPeep(p); p.img.style.filter = fade(p); p.img.style.transform = `scaleX(${p.dir})`;
     }
     for (let i = 0; i < 42; i++) {
       const el = document.createElement("div");
-      el.innerHTML = '<div class="pe"><div class="hp"><img alt="" draggable="false" decoding="async"><i class="ok"><svg viewBox="0 0 24 24"><path fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></svg></i></div></div>';
+      el.innerHTML = '<div class="pe"><div class="hp"><img alt="" draggable="false" decoding="async"><i class="ok"><svg viewBox="0 0 24 24"><path fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><i class="alarm">!</i></div></div>';
       crowd.appendChild(el);
       const p = { el, pe: el.firstChild as HTMLElement, hp: el.firstChild!.firstChild as HTMLElement, img: el.querySelector("img")! };
       place(p, true); P.push(p);
@@ -221,15 +237,56 @@ export function ColdEmailCrowdHero({ brand = "Reachable", data = DEFAULT_DATA, c
     }
 
     let mx = 0, tmx = 0;
-    const onMove = (e: PointerEvent) => { tmx = (e.clientX - root.getBoundingClientRect().left) / W - 0.5; };
-    addEventListener("pointermove", onMove);
+    /* a walker that is startled freezes, turns away, then runs; it calms back into a walk instead of vanishing */
+    const scare = (p: any, dir: number, strength: number) => {
+      if (p.state === "flee") { p.fleeFor = Math.max(p.fleeFor, p.fleeT + 0.6 * strength); return; }
+      p.state = "flee"; p.dir = dir; p.fleeT = 0; p.fleeFor = 0.9 + 1.4 * strength; p.startle = 0.08 + 0.1 * strength; p.jolt = strength;
+      p.el.classList.add("flee"); p.img.style.filter = "none"; p.img.style.transform = `scaleX(${dir})`;
+    };
+    const calm = (p: any) => {
+      p.state = "walk"; p.el.classList.remove("flee"); p.img.style.filter = fade(p); p.img.style.transform = `scaleX(${p.dir})`;
+    };
+    /* hit-test against the walkers' drawn bodies using the crowd box: one layout read per move, not one per walker */
+    const hitWalker = (x: number, y: number, box: DOMRect) => {
+      let front: any = null;
+      for (const p of P) {
+        if (p.state !== "walk" && p.state !== "flee") continue;
+        const cy = (p.t / 100) * box.height + p.bob;
+        if (Math.abs(x - p.px) > p.w * 0.32 || Math.abs(y - cy) > p.h * 0.42) continue;
+        if (!front || p.t > front.t) front = p;
+      }
+      return front;
+    };
+    /* the hit walker runs away from the cursor; walkers close by startle a little, so the crowd reacts as one */
+    const onPoint = (e: PointerEvent) => {
+      const box = crowd.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
+      tmx = x / W - 0.5;
+      const hit = hitWalker(x, y, box);
+      if (!hit) return;
+      scare(hit, x < hit.px ? 1 : -1, 1);
+      let near = 0;
+      for (const q of P) {
+        if (near >= 4) break;
+        if (q === hit || q.state !== "walk" || Math.abs(q.t - hit.t) > 7 || Math.abs(q.px - hit.px) > W * 0.14) continue;
+        scare(q, q.px < hit.px ? -1 : 1, 0.45); near++;
+      }
+    };
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) { addEventListener("pointermove", onPoint); addEventListener("pointerdown", onPoint); }
     function tick(now: number, dt: number, draw: boolean) {
       mx += (tmx - mx) * Math.min(1, dt * 4);
       for (const p of P) {
-        const tv = p.state === "walk" ? 1 : p.state === "locked" ? 0.45 : 0; p.v += (tv - p.v) * Math.min(1, dt * 5);
-        p.x += p.dir * p.speed * p.v * dt; if ((p.x > 111 || p.x < -11) && p.state === "walk") place(p, false);
-        const s = Math.sin(now * Math.PI * p.f + p.ph); p.bob = -Math.abs(s) * (1.5 + 2.5 * p.depth) * p.v; p.px = (p.x / 100) * W - mx * p.depth * W * 0.02;
-        if (draw) p.pe.style.transform = `translate3d(${(p.px - p.w / 2).toFixed(1)}px,${(-p.h / 2 + p.bob).toFixed(1)}px,0) rotate(${(s * 0.7 * p.v).toFixed(2)}deg)`;
+        if (p.state === "flee" && (p.fleeT += dt) >= p.fleeFor) calm(p);
+        const fleeing = p.state === "flee";
+        const tv = p.state === "walk" ? 1 : fleeing ? (p.fleeT < p.startle ? 0 : 3.2) : p.state === "locked" ? 0.45 : 0;
+        p.v += (tv - p.v) * Math.min(1, dt * (fleeing ? 9 : 5));
+        p.run += ((fleeing ? 1 : 0) - p.run) * Math.min(1, dt * 4);
+        p.jolt *= Math.exp(-dt * 8);
+        p.x += p.dir * p.speed * p.v * dt; if ((p.x > 111 || p.x < -11) && (p.state === "walk" || p.state === "flee")) place(p, false);
+        p.phase += Math.PI * dt * p.baseF * (1 + 1.2 * p.run);
+        const s = Math.sin(p.phase + p.ph), gait = Math.min(p.v, 1.5);
+        p.bob = -Math.abs(s) * (1.5 + 2.5 * p.depth) * p.gait.lift * gait - p.jolt * (7 + 6 * p.depth);
+        p.px = (p.x / 100) * W - mx * p.depth * W * 0.02;
+        if (draw) p.pe.style.transform = `translate3d(${(p.px - p.w / 2).toFixed(1)}px,${(-p.h / 2 + p.bob).toFixed(1)}px,0) rotate(${(s * p.gait.sway * gait + p.run * 6 * p.dir).toFixed(2)}deg)`;
       }
       if (now >= nextAt) start(now);
       if (draw) g.clearRect(0, 0, W, H);
@@ -268,36 +325,40 @@ export function ColdEmailCrowdHero({ brand = "Reachable", data = DEFAULT_DATA, c
     }
 
     return () => {
-      cancelAnimationFrame(raf); ro.disconnect(); removeEventListener("pointermove", onMove);
+      cancelAnimationFrame(raf); ro.disconnect(); removeEventListener("pointermove", onPoint); removeEventListener("pointerdown", onPoint);
       S.forEach((s) => s.tip.remove()); crowd.innerHTML = "";
     };
   }, [data]);
 
   return (
-    <div ref={ref} className={`rch ${className}`}>
-      <style>{CSS}</style>
+    <div className={`rch ${className}`}>
+      <style>{CSS + PISHKAR_SECTIONS_CSS}</style>
+      <div ref={ref} className="stage">
       <div className="bg" aria-hidden="true">
         <i className="b1" /><i className="b2" /><i className="b3" /><i className="b4" />
         <div className="dome" />
         <svg className="grain"><filter id="rch-n"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves={2} stitchTiles="stitch" /><feColorMatrix type="saturate" values="0" /></filter><rect width="100%" height="100%" filter="url(#rch-n)" /></svg>
       </div>
       <header className="nav"><div className="in">
-        <a className="brand" href="#"><img src={LOGO} alt="" />{brand}</a>
-        <nav className="links" aria-label="ناوبری اصلی"><a href="#">سیگنال‌ها</a><a href="#">جدول‌ها</a><a href="#">کارزارها</a><a href="#">صندوق ورودی</a><a href="#">ابزارهای رایگان</a><a href="#">قیمت‌گذاری</a></nav>
-        <div className="acts"><a className="btn ghost" href="#">ورود</a><a className="btn pri" href="#">شروع رایگان</a></div>
+        <a className="brand" href="#"><span className="mark" aria-hidden="true">پ</span>{brand}</a>
+        <nav className="links" aria-label="ناوبری اصلی"><a href="#roles">کارمندان</a><a href="#">نحوه کار</a><a href="#approval">تأیید و امنیت</a><a href="#">قیمت‌گذاری</a></nav>
+        <div className="acts"><a className="btn ghost" href="#">ورود</a><a className="btn pri" href="#">استخدام کارمند</a></div>
       </div></header>
       <main className="hero">
-        <span className="kick"><i />فروش بر پایهٔ سیگنال</span>
-        <h1><span className="ph p1"><span className="w">ایمیل‌های</span> <span className="w">سردی</span></span> <span className="w">که</span> <span className="ph p2"><em><span className="w">پاسخ</span> <span className="w">می‌گیرند.</span></em></span></h1>
-        <p className="lead"><bdi>{brand}</bdi> سیگنال‌های خرید را رصد می‌کند، دربارهٔ هر شرکت تحقیق می‌کند، جمله‌ای دقیق بر اساس نشانهٔ موجود می‌نویسد و توالی ایمیل‌ها را از صندوق‌های ورودی خودتان اجرا می‌کند. همه‌چیز در یک فضای کاری، نه پنج ابزار جداگانه.</p>
-        <div className="ctas"><a className="btn pri" href="#">شروع رایگان — ۱۴ روز و ۳۰۰ اعتبار</a><a className="btn" href="#">ببینید چطور کار می‌کند</a></div>
+        <span className="kick"><i />کارمند هوشمند برای ربات بله</span>
+        <h1><span className="ph p1"><span className="w">کارمندان</span> <span className="w">هوشمند</span></span> <span className="w">که</span> <span className="ph p2"><em><span className="w">در</span> <span className="w">بله</span> <span className="w">کار</span> <span className="w">می‌کنند.</span></em></span></h1>
+        <p className="lead"><bdi>{brand}</bdi> کارمندان هوشمندی هستند که در ربات بله (و به‌زودی روبیکا) برای کسب‌وکار آنلاین کار می‌کنند. منشی پیام، حسابدار پیامکی، پیگیر سفارش یا گزارشگر شبانه را استخدام کنید، با یک فوروارد به کار وصلشان کنید و کارهای حساس را با یک دکمه تأیید کنید.</p>
+        <div className="ctas"><a className="btn pri" href="#roles">استخدام اولین کارمند</a><a className="btn" href="#">ببینید چطور کار می‌کند</a></div>
       </main>
       <div className="crowd" aria-hidden="true" />
       <canvas className="fx" aria-hidden="true" />
-      <div className="beacon" aria-hidden="true"><div className="btile"><img src={MARK} alt="" /></div></div>
+      <div className="beacon" aria-hidden="true"><div className="btile"><span className="mk">پ</span></div></div>
       <div className="compose" aria-hidden="true"><div className="cen"><div className="cbox"><span className="lab" /><span className="txt" /><i className="caret" /></div></div></div>
+      </div>
+      <RoleSection />
+      <ApprovalSection />
     </div>
   );
 }
 
-export default ColdEmailCrowdHero;
+export default PishkarHero;
