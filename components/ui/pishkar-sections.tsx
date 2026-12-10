@@ -1,3 +1,7 @@
+"use client";
+
+import { useState } from "react";
+
 type Tone = "caution" | "route" | "plain";
 
 const ROLES: { name: string; tag: string; tone: Tone; desc: string; trigger: string }[] = [
@@ -6,6 +10,10 @@ const ROLES: { name: string; tag: string; tone: Tone; desc: string; trigger: str
   { name: "پیگیر سفارش", tag: "نیازمند تأیید", tone: "caution", desc: "سفارش‌های معطل را پیدا می‌کند، به مشتری خبر می‌دهد و ارسال گروهی را برای تأیید شما پیشنهاد می‌کند.", trigger: "سفارش بیش از دو روز معطل" },
   { name: "گزارشگر شبانه", tag: "زمان‌بندی", tone: "plain", desc: "هر شب خلاصه فروش، سفارش‌ها و گفت‌وگوهای تازه را برای مدیر می‌فرستد.", trigger: "ساعت ۲۱ هر شب" },
 ];
+
+const APPROVAL_TEXT = "«سفارش شما هنوز در انبار است؛ امروز برایتان ارسال می‌کنم.» پیش از ارسال، متن برای نمونه‌خوانی در دسترس شماست.";
+
+type Decision = "pending" | "sent" | "rejected";
 
 export const PISHKAR_SECTIONS_CSS = `
 .rch .sec{position:relative;padding:112px 24px;background:var(--base)}
@@ -32,9 +40,15 @@ export const PISHKAR_SECTIONS_CSS = `
 .rch .ask-h{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;color:var(--muted)}
 .rch .ask-title{margin:18px 0 0;font-size:19px;line-height:1.6;font-weight:600;color:var(--ink)}
 .rch .ask-body{margin:14px 0 0;padding:16px 18px;border-radius:12px;background:var(--base);font-size:15px;line-height:1.75;color:var(--ink2)}
+.rch .ask-textarea{display:block;width:100%;min-height:112px;margin-top:14px;padding:14px 16px;border-radius:12px;border:1px solid rgba(55,53,47,.16);background:var(--base);font:inherit;font-size:15px;line-height:1.75;color:var(--ink);resize:vertical}
+.rch .ask-textarea:focus-visible{outline:none;border-color:rgba(var(--ac),.6);box-shadow:0 0 0 3px rgba(var(--ac),.14)}
 .rch .ask-meta{margin:14px 0 0;font-size:13px;color:var(--muted)}
+.rch .ask-result{margin:16px 0 0;font-size:14px;line-height:1.7;color:var(--ink2)}
+.rch .ask-result:empty{display:none}
 .rch .ask-acts{display:flex;gap:8px;margin-top:22px}
 .rch .ask-acts .btn{flex:1;height:44px;padding:0 12px;font-size:14.5px;font-weight:600}
+.rch .ask-acts .btn:focus-visible{outline:2px solid rgba(var(--ac),.8);outline-offset:2px}
+.rch .ask-acts .btn:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:1000px){.rch .roles{grid-template-columns:repeat(2,minmax(0,1fr))}.rch .appr{grid-template-columns:1fr;gap:40px}}
 @media(max-width:600px){.rch .sec{padding:80px 20px}.rch .roles{grid-template-columns:1fr}.rch .sec-head{margin-bottom:40px}.rch .ask{padding:22px}.rch .ask-acts{flex-direction:column}.rch .ask-acts .btn{flex:none}}
 `;
@@ -65,6 +79,89 @@ export function RoleSection() {
   );
 }
 
+function ApprovalCard() {
+  const [decision, setDecision] = useState<Decision>("pending");
+  const [isEditing, setIsEditing] = useState(false);
+  const [savedText, setSavedText] = useState(APPROVAL_TEXT);
+  const [draftText, setDraftText] = useState(APPROVAL_TEXT);
+
+  const startEditing = () => {
+    setDraftText(savedText);
+    setIsEditing(true);
+  };
+
+  const saveDraft = () => {
+    setSavedText(draftText.trim());
+    setIsEditing(false);
+  };
+
+  const reset = () => {
+    setDecision("pending");
+    setIsEditing(false);
+    setSavedText(APPROVAL_TEXT);
+    setDraftText(APPROVAL_TEXT);
+  };
+
+  const tag =
+    decision === "sent"
+      ? { label: "تأیید شد", tone: "route" as Tone }
+      : decision === "rejected"
+        ? { label: "رد شد", tone: "plain" as Tone }
+        : { label: "منتظر تأیید", tone: "caution" as Tone };
+
+  const resultText =
+    decision === "sent"
+      ? "ارسال شد. ۱۸ پیام در صف ارسال قرار گرفت و در گزارش شبانه ثبت می‌شود."
+      : decision === "rejected"
+        ? "پیشنهاد رد شد. هیچ پیامی ارسال نشد و این تصمیم در گزارش شبانه ثبت می‌شود."
+        : "";
+
+  return (
+    <div className="ask">
+      <div className="ask-h">
+        <span className={`tg ${tag.tone}`}>{tag.label}</span>
+        <span>پیگیر سفارش</span>
+      </div>
+      <p className="ask-title">ارسال گروهی ۱۸ پیام به مشتریانی که سفارششان بیش از دو روز معطل است</p>
+
+      {isEditing ? (
+        <>
+          <label htmlFor="approval-draft" className="sr-only">متن پیام</label>
+          <textarea
+            id="approval-draft"
+            className="ask-textarea"
+            value={draftText}
+            onChange={(event) => setDraftText(event.target.value)}
+            rows={4}
+          />
+        </>
+      ) : (
+        <p className="ask-body">{savedText}</p>
+      )}
+
+      <p className="ask-meta">۱۸ گیرنده · یک بار ارسال · ثبت در گزارش شبانه</p>
+      <p className="ask-result" role="status">{resultText}</p>
+
+      <div className="ask-acts">
+        {isEditing ? (
+          <>
+            <button type="button" className="btn pri" onClick={saveDraft} disabled={!draftText.trim()}>ذخیره متن</button>
+            <button type="button" className="btn ghost" onClick={() => setIsEditing(false)}>انصراف</button>
+          </>
+        ) : decision === "pending" ? (
+          <>
+            <button type="button" className="btn pri" onClick={() => setDecision("sent")}>تأیید و ارسال</button>
+            <button type="button" className="btn" onClick={startEditing}>ویرایش متن</button>
+            <button type="button" className="btn ghost" onClick={() => setDecision("rejected")}>رد کردن</button>
+          </>
+        ) : (
+          <button type="button" className="btn" onClick={reset}>بازگشت به پیشنهاد</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function ApprovalSection() {
   return (
     <section id="approval" className="sec alt" aria-labelledby="approval-title">
@@ -79,20 +176,7 @@ export function ApprovalSection() {
             <li><i className="pdot" aria-hidden="true" />هر اقدام ثبت می‌شود و خلاصه آن در گزارش شبانه برایتان می‌آید.</li>
           </ul>
         </div>
-        <div className="ask">
-          <div className="ask-h">
-            <span className="tg caution">منتظر تأیید</span>
-            <span>پیگیر سفارش</span>
-          </div>
-          <p className="ask-title">ارسال گروهی ۱۸ پیام به مشتریانی که سفارششان بیش از دو روز معطل است</p>
-          <p className="ask-body">«سفارش شما هنوز در انبار است؛ امروز برایتان ارسال می‌کنم.» پیش از ارسال، متن برای نمونه‌خوانی در دسترس شماست.</p>
-          <p className="ask-meta">۱۸ گیرنده · یک بار ارسال · ثبت در گزارش شبانه</p>
-          <div className="ask-acts">
-            <button type="button" className="btn pri">تأیید و ارسال</button>
-            <button type="button" className="btn">ویرایش متن</button>
-            <button type="button" className="btn ghost">رد کردن</button>
-          </div>
-        </div>
+        <ApprovalCard />
       </div>
     </section>
   );
