@@ -92,8 +92,6 @@ const CSS = `
 .rch .pw.done .ok{transform:scale(1)}
 .rch .alarm{position:absolute;left:56%;top:0;width:22px;height:22px;border-radius:50%;background:#fbf3db;color:#7a5a12;border:1.5px solid #7a5a12;font:700 14px/19px "Vazirmatn",Tahoma,Arial,sans-serif;font-style:normal;text-align:center;opacity:0;transform:scale(0);transition:transform .3s cubic-bezier(.3,1.7,.5,1),opacity .2s}
 .rch .pw.flee .alarm{opacity:1;transform:scale(1)}
-.rch .pw.flee .hp{animation:rch-shake .16s linear infinite}
-@keyframes rch-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-1.5px)}75%{transform:translateX(1.5px)}}
 .rch .tip{position:absolute;z-index:4;left:0;top:0;pointer-events:none;will-change:transform}
 .rch .tip .cen{top:auto;bottom:0}
 .rch .tbox{position:relative;display:flex;align-items:center;gap:8px;height:36px;padding:0 13px 0 7px;border-radius:12px;background:var(--panel);border:1px solid rgba(55,53,47,.08);box-shadow:0 18px 40px -16px rgba(30,40,35,.42),0 2px 6px -2px rgba(30,40,35,.12);font-size:13px;font-weight:600;white-space:nowrap;transform:scale(0);transform-origin:50% 100%}
@@ -152,7 +150,7 @@ export function ColdEmailCrowdHero({ brand = "Reachable", data = DEFAULT_DATA, c
     function place(p: any, anywhere: boolean) {
       p.t = 31 + rnd() * 54; p.depth = (p.t - 31) / 54; p.w = 146 + (p.t - 31.8) * 2.62; p.h = p.w * 1.35;
       p.dir = rnd() < 0.5 ? 1 : -1; p.speed = 108 / (12 + rnd() * 26); p.x = anywhere ? -4 + rnd() * 108 : p.dir > 0 ? -10 : 110;
-      p.v = 1; p.state = "walk"; p.reached = false; p.gait = GAITS[(rnd() * GAITS.length) | 0]; p.ph = rnd() * 6.283; p.f = (1.5 + p.speed * 0.22) * p.gait.pace; p.bob = 0; p.px = (p.x / 100) * W;
+      p.v = 1; p.state = "walk"; p.reached = false; p.gait = GAITS[(rnd() * GAITS.length) | 0]; p.ph = rnd() * 6.283; p.phase = 0; p.baseF = (1.5 + p.speed * 0.22) * p.gait.pace; p.bob = 0; p.run = 0; p.jolt = 0; p.fleeT = 0; p.fleeFor = 0; p.startle = 0; p.px = (p.x / 100) * W;
       p.el.className = "pw"; p.el.style.cssText = `top:${p.t.toFixed(2)}%;width:${p.w.toFixed(1)}px;height:${p.h.toFixed(1)}px;z-index:${p.t | 0}`;
       p.img.src = pickPeep(p); p.img.style.filter = fade(p); p.img.style.transform = `scaleX(${p.dir})`;
     }
@@ -241,27 +239,56 @@ export function ColdEmailCrowdHero({ brand = "Reachable", data = DEFAULT_DATA, c
     }
 
     let mx = 0, tmx = 0;
-    /* a walker under the cursor panics and runs away from it; place() brings it back later */
-    const panic = (p: any, dir: number) => {
-      p.state = "flee"; p.dir = dir; p.f *= 2.2; p.el.classList.add("flee");
-      p.img.style.filter = "none"; p.img.style.transform = `scaleX(${dir})`;
+    /* a walker that is startled freezes, turns away, then runs; it calms back into a walk instead of vanishing */
+    const scare = (p: any, dir: number, strength: number) => {
+      if (p.state === "flee") { p.fleeFor = Math.max(p.fleeFor, p.fleeT + 0.6 * strength); return; }
+      p.state = "flee"; p.dir = dir; p.fleeT = 0; p.fleeFor = 0.9 + 1.4 * strength; p.startle = 0.08 + 0.1 * strength; p.jolt = strength;
+      p.el.classList.add("flee"); p.img.style.filter = "none"; p.img.style.transform = `scaleX(${dir})`;
     };
-    const onMove = (e: PointerEvent) => {
-      tmx = (e.clientX - root.getBoundingClientRect().left) / W - 0.5;
+    const calm = (p: any) => {
+      p.state = "walk"; p.el.classList.remove("flee"); p.img.style.filter = fade(p); p.img.style.transform = `scaleX(${p.dir})`;
+    };
+    /* hit-test against the walkers' drawn bodies using the crowd box: one layout read per move, not one per walker */
+    const hitWalker = (x: number, y: number, box: DOMRect) => {
+      let front: any = null;
       for (const p of P) {
-        if (p.state !== "walk") continue;
-        const r = p.pe.getBoundingClientRect();
-        if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) panic(p, e.clientX < r.left + r.width / 2 ? 1 : -1);
+        if (p.state !== "walk" && p.state !== "flee") continue;
+        const cy = (p.t / 100) * box.height + p.bob;
+        if (Math.abs(x - p.px) > p.w * 0.32 || Math.abs(y - cy) > p.h * 0.42) continue;
+        if (!front || p.t > front.t) front = p;
+      }
+      return front;
+    };
+    /* the hit walker runs away from the cursor; walkers close by startle a little, so the crowd reacts as one */
+    const onPoint = (e: PointerEvent) => {
+      const box = crowd.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
+      tmx = x / W - 0.5;
+      const hit = hitWalker(x, y, box);
+      if (!hit) return;
+      scare(hit, x < hit.px ? 1 : -1, 1);
+      let near = 0;
+      for (const q of P) {
+        if (near >= 4) break;
+        if (q === hit || q.state !== "walk" || Math.abs(q.t - hit.t) > 7 || Math.abs(q.px - hit.px) > W * 0.14) continue;
+        scare(q, q.px < hit.px ? -1 : 1, 0.45); near++;
       }
     };
-    addEventListener("pointermove", onMove);
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) { addEventListener("pointermove", onPoint); addEventListener("pointerdown", onPoint); }
     function tick(now: number, dt: number, draw: boolean) {
       mx += (tmx - mx) * Math.min(1, dt * 4);
       for (const p of P) {
-        const tv = p.state === "walk" ? 1 : p.state === "flee" ? 3 : p.state === "locked" ? 0.45 : 0; p.v += (tv - p.v) * Math.min(1, dt * 5);
+        if (p.state === "flee" && (p.fleeT += dt) >= p.fleeFor) calm(p);
+        const fleeing = p.state === "flee";
+        const tv = p.state === "walk" ? 1 : fleeing ? (p.fleeT < p.startle ? 0 : 3.2) : p.state === "locked" ? 0.45 : 0;
+        p.v += (tv - p.v) * Math.min(1, dt * (fleeing ? 9 : 5));
+        p.run += ((fleeing ? 1 : 0) - p.run) * Math.min(1, dt * 4);
+        p.jolt *= Math.exp(-dt * 8);
         p.x += p.dir * p.speed * p.v * dt; if ((p.x > 111 || p.x < -11) && (p.state === "walk" || p.state === "flee")) place(p, false);
-        const s = Math.sin(now * Math.PI * p.f + p.ph); p.bob = -Math.abs(s) * (1.5 + 2.5 * p.depth) * p.gait.lift * p.v; p.px = (p.x / 100) * W - mx * p.depth * W * 0.02;
-        if (draw) p.pe.style.transform = `translate3d(${(p.px - p.w / 2).toFixed(1)}px,${(-p.h / 2 + p.bob).toFixed(1)}px,0) rotate(${(s * p.gait.sway * p.v).toFixed(2)}deg)`;
+        p.phase += Math.PI * dt * p.baseF * (1 + 1.2 * p.run);
+        const s = Math.sin(p.phase + p.ph), gait = Math.min(p.v, 1.5);
+        p.bob = -Math.abs(s) * (1.5 + 2.5 * p.depth) * p.gait.lift * gait - p.jolt * (7 + 6 * p.depth);
+        p.px = (p.x / 100) * W - mx * p.depth * W * 0.02;
+        if (draw) p.pe.style.transform = `translate3d(${(p.px - p.w / 2).toFixed(1)}px,${(-p.h / 2 + p.bob).toFixed(1)}px,0) rotate(${(s * p.gait.sway * gait + p.run * 6 * p.dir).toFixed(2)}deg)`;
       }
       if (now >= nextAt) start(now);
       if (draw) g.clearRect(0, 0, W, H);
@@ -300,7 +327,7 @@ export function ColdEmailCrowdHero({ brand = "Reachable", data = DEFAULT_DATA, c
     }
 
     return () => {
-      cancelAnimationFrame(raf); ro.disconnect(); removeEventListener("pointermove", onMove);
+      cancelAnimationFrame(raf); ro.disconnect(); removeEventListener("pointermove", onPoint); removeEventListener("pointerdown", onPoint);
       S.forEach((s) => s.tip.remove()); crowd.innerHTML = "";
     };
   }, [data]);
