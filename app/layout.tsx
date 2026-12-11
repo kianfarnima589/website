@@ -1,10 +1,18 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
+import { Vazirmatn } from 'next/font/google'
 import './globals.css'
 
+const vazirmatn = Vazirmatn({
+  subsets: ['arabic', 'latin'],
+  variable: '--font-vazirmatn',
+  display: 'swap',
+})
+
 export const metadata: Metadata = {
-  title: 'Reachable — فروش بر پایهٔ سیگنال',
-  description: 'سیگنال‌های خرید را پیدا کنید، ایمیل‌های مرتبط بنویسید و پیام‌های سرد را به گفت‌وگوهای واقعی تبدیل کنید.',
+  title: 'پیشکار — کارمندان هوشمند در بله برای کسب‌وکار آنلاین',
+  description:
+    'کارمندان هوشمند پیشکار در ربات بله: منشی پیام، حسابدار پیامکی، پیگیر سفارش و گزارشگر شبانه. هر کار حساس با تأیید شما انجام می‌شود.',
   generator: 'v0.app',
   icons: {
     icon: [
@@ -27,7 +35,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: 'light',
-  themeColor: '#f5f9f4',
+  themeColor: '#f5f8fb',
 }
 
 export default function RootLayout({
@@ -36,8 +44,8 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="fa" dir="rtl" className="bg-background">
-      <body className="antialiased">
+    <html lang="fa" dir="rtl" className={`${vazirmatn.variable} bg-background`}>
+      <body className="font-sans antialiased">
         {children}
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
